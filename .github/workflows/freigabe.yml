@@ -1,0 +1,61 @@
+name: Freigabe
+
+on:
+  pull_request:
+    paths: ["v1/**", "lesen/**"]
+  push:
+    branches: [main]
+    paths: ["v1/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q --require-hashes --only-binary=:all: -r werkzeuge/anforderungen.txt
+      - run: /tmp/py/bin/python werkzeuge/signieren.py v1 --pruefen
+      - run: python3 werkzeuge/lesefassung.py --pruefen
+      - run: cat lesen/README.md >> "$GITHUB_STEP_SUMMARY"
+
+  unterschreiben:
+    if: github.event_name == 'push'
+    needs: pruefen
+    runs-on: ubuntu-24.04
+    # Hier wartet der Lauf auf die Freigabe. Vorher ist der Schlüssel nicht erreichbar.
+    environment: freigabe
+    concurrency:
+      group: unterschreiben
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q --require-hashes --only-binary=:all: -r werkzeuge/anforderungen.txt
+      - name: Letzten veröffentlichten Stand holen
+        run: |
+          stand=$(git ls-remote --heads origin veroeffentlicht)
+          if [ -n "$stand" ]; then
+            git fetch origin veroeffentlicht
+            git worktree add /tmp/alt FETCH_HEAD
+          fi
+      - name: Unterschreiben
+        env:
+          ICHRAUM_SCHLUESSEL: ${{ secrets.ICHRAUM_SCHLUESSEL }}
+        run: |
+          cp -r v1 /tmp/neu
+          if [ -d /tmp/alt ]; then
+            /tmp/py/bin/python werkzeuge/signieren.py /tmp/neu k1 /tmp/alt/v1/manifest.json
+          else
+            /tmp/py/bin/python werkzeuge/signieren.py /tmp/neu k1
+          fi
+      - name: Im Zweig veroeffentlicht ablegen
+        run: sh werkzeuge/ablegen.sh /tmp/neu /tmp/alt
