@@ -27,6 +27,7 @@ def pruefe(ordner, daten, vorher):
         for x in filter(None, [e, e.get("teil")]):
             assert re.fullmatch(r"[a-z]{2,30}-\d{1,6}-[0-9a-f]{16}\.json", x["datei"]), f"unerwarteter Name {x['datei']}"
             assert hashlib.sha256((ordner / "pakete" / x["datei"]).read_bytes()).hexdigest() == x["sha256"], f"{x['datei']} passt nicht zum Verzeichnis"
+            assert x["datei"].endswith(f"-{x['sha256'][:16]}.json"), f"{x['datei']} trägt eine andere Prüfsumme im Namen"
             pakete.discard(x["datei"])
     assert not pakete, f"nicht im Verzeichnis: {sorted(pakete)}"
     assert m["serie"] > (json.loads(base64.b64decode(json.loads(vorher.read_text())["daten"]))["serie"] if vorher else 0), "die Serie muss steigen"
