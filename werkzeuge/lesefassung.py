@@ -43,6 +43,10 @@ def lesen():
             if x:
                 paket = json.loads((WURZEL / "v1/pakete" / x["datei"]).read_text(encoding="utf-8"))
                 seiten[f"{datei}.md"] = "\n".join([f"# {datei}", "", *zeilen(paket["inhalt"])]) + "\n"
+    # Das ganze Verzeichnis, denn auch daraus zeigt die App Text, zum Beispiel die Vorschau gesperrter Inhalte.
+    uebersicht += ["", "## Verzeichnis", ""]
+    for nr, e in enumerate(m["inhalte"], 1):
+        uebersicht += [*zeilen(e, f"{nr}. {e['id']}")]
     seiten["README.md"] = "\n".join(uebersicht) + "\n"
     return seiten
 
